@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Center of Gravity Balancer</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #080808;
+            color: #ffffff;
+        }
+
+        .balancer-container {
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .balancer-card {
+            width: min(100%, 850px);
+            padding: 30px;
+            background: #151515;
+            border: 1px solid #303030;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .balancer-card h1 {
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 27px;
+            font-weight: 500;
+        }
+
+        .description {
+            margin-bottom: 25px;
+            text-align: center;
+            color: #aaaaaa;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .simulation {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            overflow: hidden;
+            background: #101010;
+            border: 1px solid #303030;
+            border-radius: 12px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        label {
+            color: #aaaaaa;
+            font-size: 14px;
+        }
+
+        select,
+        input[type="range"] {
+            width: 100%;
+        }
+
+        select {
+            padding: 11px;
+            background: #222222;
+            color: #ffffff;
+            border: 1px solid #404040;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input[type="range"] {
+            accent-color: #ffffff;
+            cursor: pointer;
+        }
+
+        .range-value {
+            color: #ffffff;
+            font-size: 13px;
+            text-align: right;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 13px 8px;
+            background: #303030;
+            color: #ffffff;
+            border: 1px solid #484848;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #454545;
+        }
+
+        .status-panel {
+            margin-top: 20px;
+            padding: 18px;
+            background: #101010;
+            border: 1px solid #303030;
+            border-radius: 10px;
+        }
+
+        .status-panel h2 {
+            margin-bottom: 12px;
+            font-size: 17px;
+            font-weight: 500;
+        }
+
+        .status {
+            margin-bottom: 15px;
+            font-size: 15px;
+            color: #aaaaaa;
+        }
+
+        .status.stable {
+            color: #66d9a0;
+        }
+
+        .status.unstable {
+            color: #ff7777;
+        }
+
+        .status.warning {
+            color: #f0c36d;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .metric {
+            padding: 12px;
+            background: #1b1b1b;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .metric span {
+            display: block;
+            margin-bottom: 7px;
+            color: #999999;
+            font-size: 12px;
+        }
+
+        .metric strong {
+            font-size: 16px;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-top: 15px;
+            color: #aaaaaa;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .green {
+            background: #66d9a0;
+        }
+
+        .red {
+            background: #ff7777;
+        }
+
+        .yellow {
+            background: #f0c36d;
+        }
+
+        @media (max-width: 550px) {
+            .balancer-card {
+                padding: 20px 12px;
+            }
+
+            .balancer-card h1 {
+                font-size: 23px;
+            }
+
+            .simulation {
+                height: 330px;
+            }
+
+            .controls {
+                grid-template-columns: 1fr;
+            }
+
+            .buttons {
+                grid-template-columns: 1fr;
+            }
+
+            .metrics {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="balancer-container">
+        <div class="balancer-card">
+
+            <h1>Center of Gravity Balancer</h1>
+
+            <p class="description">
+                Stack different blocks on a ledge and observe how
+                their combined center of gravity affects stability.
+                Drag the blocks to reposition them.
+            </p>
+
+            <div class="simulation">
+                <canvas id="simulation"></canvas>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <span class="legend-dot green"></span>
+                    Stable balance
+                </div>
+
+                <div class="legend-item">
+                    <span class="legend-dot red"></span>
+                    Unstable balance
+                </div>
+
+                <div class="legend-item">
+                    <span class="legend-dot yellow"></span>
+                    Center of gravity
+                </div>
+            </div>
+
+            <div class="controls">
+
+                <div class="control-group">
+                    <label for="blockType">Block Shape</label>
+
+                    <select id="blockType">
+                        <option value="rectangle">Rectangle</option>
+                        <option value="trapezoid">Trapezoid</option>
+                        <option value="triangle">Triangle</option>
+                        <option value="irregular">Irregular</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="blockMass">Block Mass</label>
+
+                    <input type="range" id="blockMass"
+                        min="1" max="10" value="5">
+
+                    <span class="range-value" id="massValue">5 units</span>
+                </div>
+
+                <div class="control-group">
+                    <label for="blockWidth">Block Width</label>
+
+                    <input type="range" id="blockWidth"
+                        min="50" max="130" value="90">
+
+                    <span class="range-value" id="widthValue">90 px</span>
+                </div>
+
+                <div class="control-group">
+                    <label for="blockHeight">Block Height</label>
+
+                    <input type="range" id="blockHeight"
+                        min="25" max="85" value="50">
+
+                    <span class="range-value" id="heightValue">50 px</span>
+                </div>
+
+            </div>
+
+            <div class="buttons">
+                <button id="addButton">Add Block</button>
+                <button id="resetButton">Reset Tower</button>
+                <button id="demoButton">Load Example</button>
+            </div>
+
+            <section class="status-panel">
+
+                <h2>Balance Analysis</h2>
+
+                <p id="status" class="status stable">
+                    Tower is stable.
+                </p>
+
+                <div class="metrics">
+
+                    <div class="metric">
+                        <span>Total Mass</span>
+                        <strong id="totalMass">0</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Center of Gravity</span>
+                        <strong id="centerPosition">0 px</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Block Count</span>
+                        <strong id="blockCount">0</strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById("simulation");
+        const ctx = canvas.getContext("2d");
+
+        const blockType = document.getElementById("blockType");
+        const blockMass = document.getElementById("blockMass");
+        const blockWidth = document.getElementById("blockWidth");
+        const blockHeight = document.getElementById("blockHeight");
+
+        const massValue = document.getElementById("massValue");
+        const widthValue = document.getElementById("widthValue");
+        const heightValue = document.getElementById("heightValue");
+
+        const statusElement = document.getElementById("status");
+        const totalMassElement = document.getElementById("totalMass");
+        const centerPositionElement = document.getElementById("centerPosition");
+        const blockCountElement = document.getElementById("blockCount");
+
+        const colors = [
+            "#527da8",
+            "#a47bc4",
+            "#4eaa91",
+            "#c28a55",
+            "#668fc2",
+            "#b76f79",
+            "#829c62"
+        ];
+
+        let blocks = [];
+        let ledgeWidth = 160;
+        let ledgeX = 0;
+        let ledgeY = 0;
+        let blockId = 0;
+
+        let draggingBlock = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        let animationFrame = null;
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            ledgeX = rect.width / 2;
+            ledgeY = rect.height - 65;
+
+            draw();
+        }
+
+        function getShapePoints(block) {
+            const w = block.width;
+            const h = block.height;
+
+            if (block.type === "trapezoid") {
+                return [
+                    [-w * 0.4, -h / 2],
+                    [w * 0.4, -h / 2],
+                    [w / 2, h / 2],
+                    [-w / 2, h / 2]
+                ];
+            }
+
+            if (block.type === "triangle") {
+                return [
+                    [0, -h / 2],
+                    [w / 2, h / 2],
+                    [-w / 2, h / 2]
+                ];
+            }
+
+            if (block.type === "irregular") {
+                return [
+                    [-w * 0.5, -h * 0.35],
+                    [-w * 0.15, -h * 0.5],
+                    [w * 0.5, -h * 0.25],
+                    [w * 0.35, h * 0.5],
+                    [-w * 0.4, h * 0.35]
+                ];
+            }
+
+            return [
+                [-w / 2, -h / 2],
+                [w / 2, -h / 2],
+                [w / 2, h / 2],
+                [-w / 2, h / 2]
+            ];
+        }
+
+        function addBlock(x, y, type, width, height, mass) {
+            const block = {
+                id: ++blockId,
+                x: x,
+                y: y,
+                type: type,
+                width: width,
+                height: height,
+                mass: mass,
+                color: colors[(blockId - 1) % colors.length]
+            };
+
+            blocks.push(block);
+
+            return block;
+        }
+
+        function getBlockVertices(block) {
+            return getShapePoints(block).map(point => ({
+                x: block.x + point[0],
+                y: block.y + point[1]
+            }));
+        }
+
+        function getBlockCenterOfMass(block) {
+            const points = getShapePoints(block);
+
+            let area = 0;
+            let centerX = 0;
+            let centerY = 0;
+
+            for (let i = 0; i < points.length; i++) {
+                const p1 = points[i];
+                const p2 = points[(i + 1) % points.length];
+
+                const cross =
+                    p1[0] * p2[1] - p2[0] * p1[1];
+
+                area += cross;
+
+                centerX += (p1[0] + p2[0]) * cross;
+                centerY += (p1[1] + p2[1]) * cross;
+            }
+
+            area /= 2;
+
+            if (Math.abs(area) < 0.001) {
+                return { x: block.x, y: block.y };
+            }
+
+            centerX /= 6 * area;
+            centerY /= 6 * area;
+
+            return {
+                x: block.x + centerX,
+                y: block.y + centerY
+            };
+        }
+
+        function getCombinedCenterOfGravity() {
+            let totalMass = 0;
+            let weightedX = 0;
+            let weightedY = 0;
+
+            blocks.forEach(block => {
+                const center = getBlockCenterOfMass(block);
+
+                totalMass += block.mass;
+                weightedX += center.x * block.mass;
+                weightedY += center.y * block.mass;
+            });
+
+            if (totalMass === 0) {
+                return null;
+            }
+
+            return {
+                x: weightedX / totalMass,
+                y: weightedY / totalMass,
+                mass: totalMass
+            };
+        }
+
+        function getSupportRange() {
+            if (blocks.length === 0) {
+                return null;
+            }
+
+            const topBlock = blocks[blocks.length - 1];
+            const vertices = getBlockVertices(topBlock);
+
+            return {
+                left: Math.min(...vertices.map(point => point.x)),
+                right: Math.max(...vertices.map(point => point.x))
+            };
+        }
+
+        function isTowerStable(center, support) {
+            if (!center || !support) {
+                return true;
+            }
+
+            return center.x >= support.left &&
+                center.x <= support.right;
+        }
+
+        function drawBlock(block) {
+            const vertices = getBlockVertices(block);
+
+            ctx.beginPath();
+
+            ctx.moveTo(vertices[0].x, vertices[0].y);
+
+            vertices.slice(1).forEach(point => {
+                ctx.lineTo(point.x, point.y);
+            });
+
+            ctx.closePath();
+
+            ctx.fillStyle = block.color;
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            const center = getBlockCenterOfMass(block);
+
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, 3, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+        }
+
+        function drawLedge() {
+            ctx.fillStyle = "#777777";
+            ctx.fillRect(
+                ledgeX - ledgeWidth / 2,
+                ledgeY,
+                ledgeWidth,
+                12
+            );
+
+            ctx.fillStyle = "#444444";
+            ctx.fillRect(
+                ledgeX - ledgeWidth / 2 - 15,
+                ledgeY + 12,
+                ledgeWidth + 30,
+                8
+            );
+
+            ctx.strokeStyle = "#777777";
+            ctx.lineWidth = 1;
+
+            ctx.beginPath();
+            ctx.moveTo(0, ledgeY + 20);
+            ctx.lineTo(canvas.clientWidth, ledgeY + 20);
+            ctx.stroke();
+        }
+
+        function drawCenterOfGravity(center, support) {
+            if (!center) {
+                return;
+            }
+
+            const stable = isTowerStable(center, support);
+
+            ctx.save();
+
+            ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = stable ? "#66d9a0" : "#ff7777";
+            ctx.lineWidth = 1.5;
+
+            ctx.beginPath();
+            ctx.moveTo(center.x, 15);
+            ctx.lineTo(center.x, ledgeY);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+
+            ctx.beginPath();
+            ctx.arc(center.x, center.y, 7, 0, Math.PI * 2);
+            ctx.fillStyle = "#f0c36d";
+            ctx.fill();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(center.x - 12, ledgeY - 5);
+            ctx.lineTo(center.x + 12, ledgeY - 5);
+            ctx.strokeStyle = stable ? "#66d9a0" : "#ff7777";
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function draw() {
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+
+            ctx.clearRect(0, 0, width, height);
+
+            drawLedge();
+
+            blocks.forEach(drawBlock);
+
+            const center = getCombinedCenterOfGravity();
+            const support = getSupportRange();
+
+            drawCenterOfGravity(center, support);
+
+            updateAnalysis(center, support);
+        }
+
+        function updateAnalysis(center, support) {
+            const totalMass = center ? center.mass : 0;
+
+            totalMassElement.textContent = totalMass;
+            blockCountElement.textContent = blocks.length;
+
+            centerPositionElement.textContent = center
+                ? `${(center.x - ledgeX).toFixed(1)} px`
+                : "0 px";
+
+            statusElement.className = "status";
+
+            if (blocks.length === 0) {
+                statusElement.textContent = "Add blocks to begin balancing.";
+                statusElement.classList.add("stable");
+                return;
+            }
+
+            if (blocks.length === 1) {
+                statusElement.textContent =
+                    "Single block placed. Add more blocks to test balance.";
+                statusElement.classList.add("stable");
+                return;
+            }
+
+            if (isTowerStable(center, support)) {
+                statusElement.textContent =
+                    "Stable: Center of gravity is within the support base.";
+                statusElement.classList.add("stable");
+            } else {
+                statusElement.textContent =
+                    "Unstable: Center of gravity is outside the support base. The tower will tip.";
+                statusElement.classList.add("unstable");
+            }
+        }
+
+        function updateValues() {
+            massValue.textContent = `${blockMass.value} units`;
+            widthValue.textContent = `${blockWidth.value} px`;
+            heightValue.textContent = `${blockHeight.value} px`;
+        }
+
+        function addSelectedBlock() {
+            const width = Number(blockWidth.value);
+            const height = Number(blockHeight.value);
+            const mass = Number(blockMass.value);
+
+            let x = ledgeX;
+            let y = ledgeY - height / 2;
+
+            if (blocks.length > 0) {
+                const previous = blocks[blocks.length - 1];
+
+                x = previous.x;
+                y = previous.y - previous.height / 2 - height / 2;
+            }
+
+            addBlock(
+                x,
+                y,
+                blockType.value,
+                width,
+                height,
+                mass
+            );
+
+            draw();
+        }
+
+        function resetTower() {
+            blocks = [];
+            blockId = 0;
+            draw();
+        }
+
+        function loadExample() {
+            resetTower();
+
+            const baseY = ledgeY - 30;
+
+            addBlock(
+                ledgeX - 15,
+                baseY,
+                "rectangle",
+                120,
+                60,
+                5
+            );
+
+            addBlock(
+                ledgeX + 5,
+                baseY - 65,
+                "trapezoid",
+                100,
+                50,
+                4
+            );
+
+            addBlock(
+                ledgeX + 30,
+                baseY - 120,
+                "triangle",
+                110,
+                60,
+                3
+            );
+
+            addBlock(
+                ledgeX + 55,
+                baseY - 180,
+                "irregular",
+                100,
+                60,
+                5
+            );
+
+            draw();
+        }
+
+        function getPointerPosition(event) {
+            const rect = canvas.getBoundingClientRect();
+
+            return {
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top
+            };
+        }
+
+        function isPointInsideBlock(point, block) {
+            const vertices = getBlockVertices(block);
+
+            let inside = false;
+
+            for (
+                let i = 0, j = vertices.length - 1;
+                i < vertices.length;
+                j = i++
+            ) {
+                const xi = vertices[i].x;
+                const yi = vertices[i].y;
+
+                const xj = vertices[j].x;
+                const yj = vertices[j].y;
+
+                const intersect =
+                    ((yi > point.y) !== (yj > point.y)) &&
+                    (point.x <
+                        (xj - xi) * (point.y - yi) /
+                        (yj - yi) + xi);
+
+                if (intersect) {
+                    inside = !inside;
+                }
+            }
+
+            return inside;
+        }
+
+        canvas.addEventListener("pointerdown", event => {
+            const point = getPointerPosition(event);
+
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                if (isPointInsideBlock(point, blocks[i])) {
+                    draggingBlock = blocks[i];
+
+                    dragOffsetX = point.x - draggingBlock.x;
+                    dragOffsetY = point.y - draggingBlock.y;
+
+                    canvas.setPointerCapture(event.pointerId);
+
+                    break;
+                }
+            }
+        });
+
+        canvas.addEventListener("pointermove", event => {
+            if (!draggingBlock) {
+                return;
+            }
+
+            const point = getPointerPosition(event);
+
+            draggingBlock.x = point.x - dragOffsetX;
+            draggingBlock.y = point.y - dragOffsetY;
+
+            draw();
+        });
+
+        function stopDragging() {
+            draggingBlock = null;
+        }
+
+        canvas.addEventListener("pointerup", stopDragging);
+        canvas.addEventListener("pointercancel", stopDragging);
+
+        document.getElementById("addButton")
+            .addEventListener("click", addSelectedBlock);
+
+        document.getElementById("resetButton")
+            .addEventListener("click", resetTower);
+
+        document.getElementById("demoButton")
+            .addEventListener("click", loadExample);
+
+        [blockMass, blockWidth, blockHeight].forEach(input => {
+            input.addEventListener("input", updateValues);
+        });
+
+        window.addEventListener("resize", resizeCanvas);
+
+        resizeCanvas();
+        updateValues();
+
+    </script>
+
+</body>
+
+</html>
